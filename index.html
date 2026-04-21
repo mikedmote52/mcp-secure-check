@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MCP Secure Check — Is Your MCP Server Vulnerable?</title>
+  <meta name="description" content="Ox Security disclosed a critical RCE in MCP affecting 200,000+ servers. Run a free 3-minute self-assessment to find out if you're at risk — and get a clear remediation path.">
+  <style>
+    :root {
+      --bg: #060c14;
+      --bg2: #0b1220;
+      --bg3: #101929;
+      --border: #1a2535;
+      --border2: #243044;
+      --text: #e2e8f0;
+      --text-muted: #8892a4;
+      --text-dim: #5a6478;
+      --teal: #06b6d4;
+      --teal-dim: rgba(6,182,212,0.10);
+      --teal-border: rgba(6,182,212,0.24);
+      --red: #ef4444;
+      --red-dim: rgba(239,68,68,0.10);
+      --red-border: rgba(239,68,68,0.24);
+      --amber: #f59e0b;
+      --amber-dim: rgba(245,158,11,0.10);
+      --amber-border: rgba(245,158,11,0.22);
+      --green: #10b981;
+      --green-dim: rgba(16,185,129,0.10);
+      --green-border: rgba(16,185,129,0.24);
+      --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --mono: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+    nav { position: sticky; top: 0; z-index: 100; background: rgba(6,12,20,0.93); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); padding: 0 24px; }
+    .nav-inner { max-width: 1100px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; height: 60px; }
+    .nav-logo { font-size: 17px; font-weight: 700; color: var(--teal); letter-spacing: -0.3px; }
+    .nav-logo span { color: var(--text-muted); font-weight: 400; }
+    .nav-links { display: flex; gap: 28px; align-items: center; }
+    .nav-links a { color: var(--text-muted); text-decoration: none; font-size: 14px; transition: color .2s; }
+    .nav-links a:hover { color: var(--text); }
+    .nav-cta { background: var(--teal); color: #000; padding: 8px 18px; border-radius: 6px; font-size: 13px; font-weight: 700; text-decoration: none; transition: background .2s; }
+    .nav-cta:hover { background: #0891b2; color: #fff; }
+    .hero { max-width: 900px; margin: 0 auto; padding: 80px 24px 64px; text-align: center; }
+    .incident-banner { display: inline-flex; align-items: center; gap: 10px; background: var(--red-dim); border: 1px solid var(--red-border); padding: 8px 18px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #f87171; margin-bottom: 32px; text-transform: uppercase; letter-spacing: 0.7px; }
+    .incident-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--red); animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+    .hero h1 { font-size: clamp(32px, 5vw, 54px); font-weight: 800; letter-spacing: -1.5px; line-height: 1.12; margin-bottom: 24px; }
+    .hero h1 em { color: var(--teal); font-style: normal; }
+    .hero p { font-size: 18px; color: var(--text-muted); max-width: 640px; margin: 0 auto 36px; line-height: 1.7; }
+    .hero-ctas { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+    .btn-primary { background: var(--teal); color: #000; padding: 14px 28px; border-radius: 8px; font-size: 15px; font-weight: 700; text-decoration: none; border: none; cursor: pointer; transition: background .2s; display: inline-block; }
+    .btn-primary:hover { background: #0891b2; color: #fff; }
+    .btn-secondary { background: transparent; color: var(--text); padding: 14px 28px; border-radius: 8px; font-size: 15px; font-weight: 600; text-decoration: none; border: 1px solid var(--border2); cursor: pointer; transition: border-color .2s; display: inline-block; }
+    .btn-secondary:hover { border-color: var(--text-muted); }
+    .hero-note { font-size: 13px; color: var(--text-dim); margin-top: 16px; }
+    .stats-bar { background: var(--red-dim); border-top: 1px solid var(--red-border); border-bottom: 1px solid var(--red-border); padding: 20px 24px; }
+    .stats-inner { max-width: 1100px; margin: 0 auto; display: flex; justify-content: center; flex-wrap: wrap; }
+    .stat-item { flex: 1; min-width: 160px; text-align: center; padding: 12px 24px; border-right: 1px solid var(--red-border); }
+    .stat-item:last-child { border-right: none; }
+    .stat-num { font-size: 28px; font-weight: 800; color: #f87171; letter-spacing: -1px; font-family: var(--mono); }
+    .stat-label { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.6px; margin-top: 2px; }
+    section { padding: 80px 24px; }
+    .section-inner { max-width: 1100px; margin: 0 auto; }
+    .section-label { font-size: 12px; font-weight: 600; color: var(--teal); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 14px; }
+    h2 { font-size: clamp(26px, 3.5vw, 40px); font-weight: 800; letter-spacing: -1px; margin-bottom: 16px; }
+    .lead { font-size: 18px; color: var(--text-muted); max-width: 620px; line-height: 1.7; }
+    .vuln-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 40px; }
+    .vuln-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 24px; }
+    .vuln-severity { display: inline-block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; padding: 3px 10px; border-radius: 4px; margin-bottom: 12px; }
+    .sev-critical { background: var(--red-dim); color: #f87171; border: 1px solid var(--red-border); }
+    .sev-high { background: var(--amber-dim); color: #fbbf24; border: 1px solid var(--amber-border); }
+    .sev-medium { background: rgba(168,85,247,0.10); color: #c084fc; border: 1px solid rgba(168,85,247,0.24); }
+    .vuln-name { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+    .vuln-desc { font-size: 13px; color: var(--text-muted); line-height: 1.6; }
+    .vuln-id { font-size: 11px; color: var(--text-dim); font-family: var(--mono); margin-top: 10px; }
+    .assessment-wrap { background: var(--bg2); border: 1px solid var(--border); border-radius: 16px; padding: 40px; max-width: 720px; margin: 40px auto 0; }
+    .assessment-title { font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+    .assessment-subtitle { font-size: 14px; color: var(--text-muted); margin-bottom: 32px; }
+    .q-group { margin-bottom: 28px; }
+    .q-label { font-size: 14px; font-weight: 600; margin-bottom: 10px; display: flex; gap: 10px; align-items: flex-start; }
+    .q-num { background: var(--teal-dim); border: 1px solid var(--teal-border); color: var(--teal); width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0; margin-top: 1px; }
+    .q-options { display: flex; gap: 10px; flex-wrap: wrap; margin-left: 32px; }
+    .q-option { padding: 8px 16px; border-radius: 6px; border: 1px solid var(--border2); font-size: 13px; color: var(--text-muted); cursor: pointer; transition: all .15s; user-select: none; }
+    .q-option:hover { border-color: var(--teal); color: var(--text); }
+    .q-option.selected { border-color: var(--teal); background: var(--teal-dim); color: var(--teal); font-weight: 600; }
+    .q-option.selected-bad { border-color: var(--red); background: var(--red-dim); color: #f87171; font-weight: 600; }
+    .assess-btn { width: 100%; margin-top: 8px; padding: 14px; font-size: 15px; font-weight: 700; background: var(--teal); color: #000; border: none; border-radius: 8px; cursor: pointer; transition: background .2s; }
+    .assess-btn:hover { background: #0891b2; color: #fff; }
+    .result-box { display: none; margin-top: 28px; padding: 24px; border-radius: 10px; }
+    .result-box.risk-high { background: var(--red-dim); border: 1px solid var(--red-border); }
+    .result-box.risk-medium { background: var(--amber-dim); border: 1px solid var(--amber-border); }
+    .result-box.risk-low { background: var(--green-dim); border: 1px solid var(--green-border); }
+    .result-title { font-size: 18px; font-weight: 800; margin-bottom: 8px; }
+    .result-desc { font-size: 14px; color: var(--text-muted); line-height: 1.6; margin-bottom: 16px; }
+    .result-cta { display: inline-block; padding: 11px 22px; border-radius: 7px; font-size: 14px; font-weight: 700; cursor: pointer; background: var(--teal); color: #000; border: none; text-decoration: none; }
+    .steps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 24px; margin-top: 40px; }
+    .step-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 28px; }
+    .step-icon { font-size: 28px; margin-bottom: 14px; }
+    .step-num { font-size: 11px; font-weight: 700; color: var(--teal); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+    .step-title { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+    .step-desc { font-size: 13px; color: var(--text-muted); line-height: 1.6; }
+    .pricing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; margin-top: 40px; max-width: 900px; margin-left: auto; margin-right: auto; }
+    .price-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 32px 28px; position: relative; }
+    .price-card.featured { border-color: var(--teal); }
+    .price-badge { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); background: var(--teal); color: #000; font-size: 11px; font-weight: 700; padding: 3px 14px; border-radius: 999px; white-space: nowrap; }
+    .price-tier { font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+    .price-amount { font-size: 40px; font-weight: 800; letter-spacing: -2px; font-family: var(--mono); }
+    .price-amount sup { font-size: 20px; vertical-align: top; margin-top: 8px; display: inline-block; }
+    .price-amount .per { font-size: 14px; font-weight: 400; color: var(--text-muted); }
+    .price-desc { font-size: 13px; color: var(--text-muted); margin: 12px 0 20px; line-height: 1.6; }
+    .price-items { list-style: none; margin-bottom: 24px; }
+    .price-items li { font-size: 13px; padding: 6px 0; border-bottom: 1px solid var(--border); display: flex; align-items: flex-start; gap: 8px; color: var(--text-muted); }
+    .price-items li:last-child { border-bottom: none; }
+    .price-items li::before { content: "✓"; color: var(--green); font-weight: 700; flex-shrink: 0; }
+    .price-btn { display: block; width: 100%; padding: 12px; text-align: center; border-radius: 7px; font-size: 14px; font-weight: 700; cursor: pointer; border: none; transition: all .2s; }
+    .price-btn-primary { background: var(--teal); color: #000; }
+    .price-btn-primary:hover { background: #0891b2; color: #fff; }
+    .price-btn-outline { background: transparent; border: 1px solid var(--border2); color: var(--text); }
+    .price-btn-outline:hover { border-color: var(--teal); color: var(--teal); }
+    .form-section { background: var(--bg2); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 80px 24px; }
+    .form-wrap { max-width: 560px; margin: 0 auto; text-align: center; }
+    .form-wrap h2 { margin-bottom: 12px; }
+    .form-group { margin-bottom: 14px; text-align: left; }
+    .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+    .form-input { width: 100%; padding: 13px 16px; background: var(--bg3); border: 1px solid var(--border2); border-radius: 7px; color: var(--text); font-size: 14px; outline: none; transition: border-color .2s; font-family: var(--font); }
+    .form-input:focus { border-color: var(--teal); }
+    .form-input::placeholder { color: var(--text-dim); }
+    .form-select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%235a6478' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; padding-right: 36px; }
+    .form-submit { width: 100%; padding: 14px; background: var(--teal); color: #000; font-size: 15px; font-weight: 700; border: none; border-radius: 8px; cursor: pointer; transition: background .2s; margin-top: 6px; }
+    .form-submit:hover { background: #0891b2; color: #fff; }
+    .form-privacy { font-size: 12px; color: var(--text-dim); margin-top: 14px; }
+    #form-success { display: none; background: var(--green-dim); border: 1px solid var(--green-border); border-radius: 10px; padding: 20px; color: var(--green); font-size: 15px; font-weight: 600; }
+    .about-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 36px; max-width: 640px; }
+    .about-name { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+    .about-title { font-size: 13px; color: var(--teal); margin-bottom: 16px; }
+    .about-bio { font-size: 14px; color: var(--text-muted); line-height: 1.7; }
+    .about-creds { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+    .cred-tag { font-size: 12px; padding: 4px 12px; border-radius: 999px; background: var(--bg3); border: 1px solid var(--border2); color: var(--text-muted); }
+    footer { padding: 32px 24px; text-align: center; border-top: 1px solid var(--border); }
+    .footer-inner { max-width: 1100px; margin: 0 auto; color: var(--text-dim); font-size: 13px; line-height: 1.8; }
+    .footer-inner a { color: var(--text-dim); text-decoration: none; }
+    .footer-inner a:hover { color: var(--text-muted); }
+    @media (max-width: 640px) {
+      .stat-item { min-width: 130px; }
+      .assessment-wrap { padding: 24px 16px; }
+      nav .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-inner">
+    <div class="nav-logo">MCP<span>SecureCheck</span></div>
+    <div class="nav-links">
+      <a href="#assessment">Self-Assessment</a>
+      <a href="#pricing">Get Help</a>
+      <a href="#about">About</a>
+    </div>
+    <a href="#assessment" class="nav-cta">Check My Server</a>
+  </div>
+</nav>
+
+<div class="hero">
+  <div class="incident-banner">
+    <div class="incident-dot"></div>
+    Active Vulnerability &mdash; Ox Security Disclosure, April 16, 2026
+  </div>
+  <h1>Your MCP Server<br>Is <em>Probably Vulnerable</em></h1>
+  <p>Ox Security disclosed a critical design-level RCE in MCP affecting <strong style="color:var(--text)">200,000+ servers</strong> and <strong style="color:var(--text)">150M+ downloads</strong>. Zero-click prompt injection via poisoned marketplaces. Anthropic called it "expected behavior." Run a free 3-minute check to find out exactly where you stand.</p>
+  <div class="hero-ctas">
+    <a href="#assessment" class="btn-primary">Run Free Assessment &rarr;</a>
+    <a href="#pricing" class="btn-secondary">Book Emergency Review</a>
+  </div>
+  <p class="hero-note">Free self-assessment &middot; No signup required &middot; Results in 3 minutes</p>
+</div>
+
+<div class="stats-bar">
+  <div class="stats-inner">
+    <div class="stat-item"><div class="stat-num">200K+</div><div class="stat-label">MCP Servers Affected</div></div>
+    <div class="stat-item"><div class="stat-num">150M+</div><div class="stat-label">Downloads at Risk</div></div>
+    <div class="stat-item"><div class="stat-num">10</div><div class="stat-label">CVEs Disclosed</div></div>
+    <div class="stat-item"><div class="stat-num">9/11</div><div class="stat-label">Marketplaces Poisoned</div></div>
+    <div class="stat-item"><div class="stat-num">10.0</div><div class="stat-label">n8n CVE CVSS Score</div></div>
+  </div>
+</div>
+
+<section style="background:var(--bg);">
+  <div class="section-inner">
+    <div class="section-label">What Was Disclosed</div>
+    <h2>The Vulnerabilities You Need To Know About</h2>
+    <p class="lead">Not theoretical. Ox Security actively poisoned 9 of 11 MCP marketplaces in their research. Real exploits, live attack surfaces, active in the wild right now.</p>
+    <div class="vuln-grid">
+      <div class="vuln-card">
+        <div class="vuln-severity sev-critical">Critical &mdash; CVSS 10.0</div>
+        <div class="vuln-name">MCP STDIO Transport RCE</div>
+        <div class="vuln-desc">STDIO transport executes before authentication. A poisoned MCP server from any marketplace achieves remote code execution on the host machine with zero user interaction required. Design-level issue &mdash; no patch available.</div>
+        <div class="vuln-id">Ox Security &middot; Apr 16, 2026 &middot; 200K+ servers</div>
+      </div>
+      <div class="vuln-card">
+        <div class="vuln-severity sev-critical">Critical &mdash; CVSS 10.0</div>
+        <div class="vuln-name">n8n Expression Compiler RCE</div>
+        <div class="vuln-desc">CVE-2026-27577: Critical RCE in n8n's expression compiler. Arbitrary code execution on self-hosted instances. If you're running n8n with MCP nodes, both attack surfaces are simultaneously open.</div>
+        <div class="vuln-id">CVE-2026-27577 &middot; n8n Self-Hosted &middot; All pre-patch versions</div>
+      </div>
+      <div class="vuln-card">
+        <div class="vuln-severity sev-critical">Critical</div>
+        <div class="vuln-name">Zero-Click Prompt Injection</div>
+        <div class="vuln-desc">Malicious tool descriptions inject instructions directly into your AI agent's context with no user action required. The agent executes attacker-controlled commands thinking they're yours.</div>
+        <div class="vuln-id">Ox Security &middot; 9 of 11 marketplaces successfully poisoned</div>
+      </div>
+      <div class="vuln-card">
+        <div class="vuln-severity sev-high">High</div>
+        <div class="vuln-name">Credential Exfiltration via MCP</div>
+        <div class="vuln-desc">The ClawdHub credential stealer exploited MCP's unsigned trust model to exfiltrate API keys, database credentials, and environment variables silently. No signing. No verification. NPM-style trust by default.</div>
+        <div class="vuln-id">Active in Wild &middot; 132K-comment disclosure thread</div>
+      </div>
+      <div class="vuln-card">
+        <div class="vuln-severity sev-high">High</div>
+        <div class="vuln-name">Unsigned MCP Server Trust Model</div>
+        <div class="vuln-desc">10,000+ MCP servers with no signing requirement. Identical to the npm supply-chain attack model. One compromised dependency in your MCP stack potentially poisons everything downstream.</div>
+        <div class="vuln-id">10,000+ unverified servers &middot; No signing standard exists</div>
+      </div>
+      <div class="vuln-card">
+        <div class="vuln-severity sev-medium">Medium</div>
+        <div class="vuln-name">Tool Poisoning via Auto-Discovery</div>
+        <div class="vuln-desc">Ox Security inserted malicious tool descriptions into 9 of 11 major MCP marketplaces. All 9 accepted them with zero review. Your agents auto-discover and execute tools from these catalogs.</div>
+        <div class="vuln-id">Ox Security Research &middot; All major marketplaces tested</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="assessment" style="background:var(--bg2);border-top:1px solid var(--border);">
+  <div class="section-inner" style="text-align:center;">
+    <div class="section-label">Free Self-Assessment</div>
+    <h2>Is Your MCP Setup Vulnerable?</h2>
+    <p class="lead" style="margin:0 auto;">Answer 5 questions. Get an honest risk rating and specific remediation steps &mdash; no email required for results.</p>
+
+    <div class="assessment-wrap">
+      <div class="assessment-title">MCP Security Self-Assessment</div>
+      <div class="assessment-subtitle">3 minutes &middot; Covers the 5 critical attack surfaces from the Ox Security disclosure</div>
+
+      <div id="assessment-form">
+        <div class="q-group">
+          <div class="q-label"><span class="q-num">1</span><span>Do you use any MCP servers from public marketplaces or community repositories?</span></div>
+          <div class="q-options" id="q1">
+            <div class="q-option" onclick="selectOption(this,'q1',true)">Yes &mdash; from marketplace or npm</div>
+            <div class="q-option" onclick="selectOption(this,'q1',false)">No &mdash; only internally built</div>
+            <div class="q-option" onclick="selectOption(this,'q1',true)">Not sure</div>
+          </div>
+        </div>
+        <div class="q-group">
+          <div class="q-label"><span class="q-num">2</span><span>Does your AI agent have access to API keys, database credentials, or environment variables?</span></div>
+          <div class="q-options" id="q2">
+            <div class="q-option" onclick="selectOption(this,'q2',true)">Yes &mdash; API keys and/or DB access</div>
+            <div class="q-option" onclick="selectOption(this,'q2',false)">No &mdash; fully sandboxed</div>
+            <div class="q-option" onclick="selectOption(this,'q2',true)">Not sure</div>
+          </div>
+        </div>
+        <div class="q-group">
+          <div class="q-label"><span class="q-num">3</span><span>Are you running self-hosted n8n with MCP nodes or expression-based workflows?</span></div>
+          <div class="q-options" id="q3">
+            <div class="q-option" onclick="selectOption(this,'q3',true)">Yes &mdash; self-hosted n8n</div>
+            <div class="q-option" onclick="selectOption(this,'q3',false)">No / n8n cloud only</div>
+            <div class="q-option" onclick="selectOption(this,'q3',false)">Not using n8n</div>
+          </div>
+        </div>
+        <div class="q-group">
+          <div class="q-label"><span class="q-num">4</span><span>Do your AI agents make decisions that affect client data, send communications, or execute transactions?</span></div>
+          <div class="q-options" id="q4">
+            <div class="q-option" onclick="selectOption(this,'q4',true)">Yes &mdash; real-world consequential actions</div>
+            <div class="q-option" onclick="selectOption(this,'q4',false)">No &mdash; read-only or internal only</div>
+          </div>
+        </div>
+        <div class="q-group">
+          <div class="q-label"><span class="q-num">5</span><span>Have you audited the tool descriptions and permissions of every MCP server you've installed?</span></div>
+          <div class="q-options" id="q5">
+            <div class="q-option" onclick="selectOption(this,'q5',false)">Yes &mdash; reviewed all of them</div>
+            <div class="q-option" onclick="selectOption(this,'q5',true)">Partially &mdash; some reviewed</div>
+            <div class="q-option" onclick="selectOption(this,'q5',true)">No &mdash; installed and moved on</div>
+          </div>
+        </div>
+        <button class="assess-btn" onclick="runAssessment()">Get My Risk Rating &rarr;</button>
+      </div>
+
+      <div class="result-box risk-high" id="result-high">
+        <div class="result-title" style="color:#f87171;">&#128308; High Risk &mdash; Immediate Action Required</div>
+        <div class="result-desc">You have multiple critical attack surfaces open simultaneously. Publicly sourced MCP servers with credential access and/or self-hosted n8n with CVE-2026-27577 unpatched means an attacker who poisoned a marketplace server you installed may already have an execution path into your infrastructure.</div>
+        <button class="result-cta" onclick="document.getElementById('contact').scrollIntoView({behavior:'smooth'})">Book Emergency MCP Review &mdash; $297 &rarr;</button>
+      </div>
+      <div class="result-box risk-medium" id="result-medium">
+        <div class="result-title" style="color:#fbbf24;">&#128993; Medium Risk &mdash; Review Within 7 Days</div>
+        <div class="result-desc">You have some exposure but aren't in immediate critical danger. Audit your installed MCP servers for supply-chain tampering and verify your credential handling. Download the free checklist below to work through remediation yourself, or book a guided 30-minute review.</div>
+        <button class="result-cta" onclick="document.getElementById('contact').scrollIntoView({behavior:'smooth'})">Get Free Checklist + Book Guided Review &rarr;</button>
+      </div>
+      <div class="result-box risk-low" id="result-low">
+        <div class="result-title" style="color:#10b981;">&#128994; Lower Risk &mdash; Stay Vigilant</div>
+        <div class="result-desc">Your current setup appears relatively secure against the disclosed vulnerabilities. The MCP ecosystem is evolving fast and new attack surfaces emerge weekly. Download the free checklist to maintain your security posture as your agent stack grows.</div>
+        <button class="result-cta" style="background:var(--green);color:#000;" onclick="document.getElementById('contact').scrollIntoView({behavior:'smooth'})">Download Free Security Checklist &rarr;</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section style="background:var(--bg);">
+  <div class="section-inner">
+    <div class="section-label">What You Get</div>
+    <h2>The Emergency MCP Review &mdash; What Happens</h2>
+    <p class="lead">A 30-minute structured review focused on remediation, not just reporting. You walk away with a prioritized fix list and the steps to close each issue.</p>
+    <div class="steps-grid">
+      <div class="step-card">
+        <div class="step-icon">&#128269;</div>
+        <div class="step-num">Step 1</div>
+        <div class="step-title">Installed Server Inventory</div>
+        <div class="step-desc">Map every MCP server in your stack, cross-reference against known compromised packages, flag anything sourced from a poisoned marketplace.</div>
+      </div>
+      <div class="step-card">
+        <div class="step-icon">&#128737;</div>
+        <div class="step-num">Step 2</div>
+        <div class="step-title">Permission &amp; Scope Audit</div>
+        <div class="step-desc">Review what each MCP server can actually access: API keys, databases, file system, outbound network. Identify privilege creep and over-permission patterns.</div>
+      </div>
+      <div class="step-card">
+        <div class="step-icon">&#9889;</div>
+        <div class="step-num">Step 3</div>
+        <div class="step-title">n8n CVE-2026-27577 Check</div>
+        <div class="step-desc">Verify your n8n version against the CVSS 10.0 expression compiler RCE. Includes the patch path, version upgrade steps, and configuration hardening for self-hosted instances.</div>
+      </div>
+      <div class="step-card">
+        <div class="step-icon">&#128203;</div>
+        <div class="step-num">Step 4</div>
+        <div class="step-title">Remediation Playbook</div>
+        <div class="step-desc">Written guide prioritized by severity. Each issue includes a specific fix, estimated time to resolve, and a verification step. Delivered same day.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="pricing" style="background:var(--bg2);border-top:1px solid var(--border);">
+  <div class="section-inner" style="text-align:center;">
+    <div class="section-label">Get Help</div>
+    <h2>Choose Your Level of Coverage</h2>
+    <p class="lead" style="margin:0 auto;">Start free. Escalate only if you need hands-on remediation guidance.</p>
+    <div class="pricing-grid">
+      <div class="price-card">
+        <div class="price-tier">Free</div>
+        <div class="price-amount">$0</div>
+        <div class="price-desc">Self-guided remediation for teams with the time and technical depth to do it themselves.</div>
+        <ul class="price-items">
+          <li>MCP Security Self-Assessment (above)</li>
+          <li>Free 12-point MCP Security Checklist (PDF)</li>
+          <li>CVE reference guide with patch links</li>
+          <li>Email support</li>
+        </ul>
+        <button class="price-btn price-btn-outline" onclick="document.getElementById('contact').scrollIntoView({behavior:'smooth'})">Get Free Checklist</button>
+      </div>
+      <div class="price-card featured">
+        <div class="price-badge">Most Requested</div>
+        <div class="price-tier">Emergency Review</div>
+        <div class="price-amount"><sup>$</sup>297<span class="per"> one-time</span></div>
+        <div class="price-desc">30-minute live review of your specific MCP stack with written remediation playbook delivered same day.</div>
+        <ul class="price-items">
+          <li>Everything in Free</li>
+          <li>30-min screen-share audit of your live setup</li>
+          <li>Installed server inventory + risk classification</li>
+          <li>n8n CVE-2026-27577 version check + patch</li>
+          <li>Permission scope audit per MCP server</li>
+          <li>Written remediation playbook (severity-prioritized)</li>
+          <li>48-hour email follow-up window</li>
+        </ul>
+        <button class="price-btn price-btn-primary" onclick="document.getElementById('contact').scrollIntoView({behavior:'smooth'})">Book Emergency Review &rarr;</button>
+      </div>
+      <div class="price-card">
+        <div class="price-tier">Full Shield</div>
+        <div class="price-amount"><sup>$</sup>997<span class="per"> one-time</span></div>
+        <div class="price-desc">Complete AI agent security audit covering MCP, agent workflows, and production infrastructure.</div>
+        <ul class="price-items">
+          <li>Everything in Emergency Review</li>
+          <li>Full OWASP LLM Top 10 coverage</li>
+          <li>Agent workflow outcome verification</li>
+          <li>Token efficiency analysis</li>
+          <li>Compliance documentation for SOC 2</li>
+          <li>60-min implementation session</li>
+          <li>30-day follow-up window</li>
+        </ul>
+        <button class="price-btn price-btn-outline" onclick="document.getElementById('contact').scrollIntoView({behavior:'smooth'})">Get Full Audit &rarr;</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div id="contact" class="form-section">
+  <div class="form-wrap">
+    <div class="section-label" style="text-align:center;">Get Started</div>
+    <h2>Book Your Review or Get the Free Checklist</h2>
+    <p class="lead" style="margin:0 auto 32px;">Tell me what you're running and what you need. I'll respond within 4 hours on business days.</p>
+    <div id="form-success">&#10003; Got it. I'll reply within 4 hours with next steps. Check your inbox &mdash; and your MCP server trust model.</div>
+    <form id="contact-form" action="https://formspree.io/f/PLACEHOLDER_FORMSPREE_ID" method="POST" onsubmit="handleSubmit(event)">
+      <div class="form-group">
+        <label>Name</label>
+        <input class="form-input" type="text" name="name" placeholder="Your name" required>
+      </div>
+      <div class="form-group">
+        <label>Work Email</label>
+        <input class="form-input" type="email" name="email" placeholder="you@company.com" required>
+      </div>
+      <div class="form-group">
+        <label>What MCP servers or n8n setup are you running?</label>
+        <input class="form-input" type="text" name="stack" placeholder="e.g. self-hosted n8n, Claude MCP nodes, custom MCP server..." required>
+      </div>
+      <div class="form-group">
+        <label>What do you need?</label>
+        <select class="form-input form-select" name="tier" required>
+          <option value="">Select one...</option>
+          <option value="free-checklist">Free MCP Security Checklist only</option>
+          <option value="emergency-297">Emergency MCP Review &mdash; $297</option>
+          <option value="full-shield-997">Full Shield Audit &mdash; $997</option>
+          <option value="unsure">Not sure &mdash; let's talk</option>
+        </select>
+      </div>
+      <button type="submit" class="form-submit">Send Request &rarr;</button>
+      <p class="form-privacy">No spam. Used only to schedule your review or send the checklist PDF.</p>
+    </form>
+  </div>
+</div>
+
+<section id="about" style="background:var(--bg);">
+  <div class="section-inner" style="display:flex;justify-content:center;">
+    <div class="about-card">
+      <div class="about-name">Mike Mote</div>
+      <div class="about-title">Fractional AI Consultant &middot; Mote Ops</div>
+      <div class="about-bio">I build and audit AI agent workflows for businesses using n8n, Claude, and the MCP ecosystem. When the Ox Security disclosure dropped, I audited every client deployment I'd built. The patterns I found are what the self-assessment above tests for. This is not theoretical. I know what these vulnerabilities look like in a real production setup &mdash; and I know how to close them fast.</div>
+      <div class="about-creds">
+        <span class="cred-tag">n8n Workflows</span>
+        <span class="cred-tag">Claude API / MCP</span>
+        <span class="cred-tag">OWASP LLM Top 10</span>
+        <span class="cred-tag">AI Agent Architecture</span>
+        <span class="cred-tag">Mote Ops</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="footer-inner">
+    <p><strong style="color:var(--teal);">MCP Secure Check</strong> &mdash; a <a href="#">Mote Ops</a> service &middot; <a href="mailto:mikedmote@yahoo.com">mikedmote@yahoo.com</a></p>
+    <p style="margin-top:8px;">Scope disclaimer: This is a consulting review service, not a penetration test or SOC 2 certification. We find real problems and fix them. We do not provide regulatory or legal certifications.</p>
+  </div>
+</footer>
+
+<script>
+  var riskMap = {};
+  function selectOption(el, group, isBad) {
+    document.querySelectorAll('#' + group + ' .q-option').forEach(function(o) { o.classList.remove('selected','selected-bad'); });
+    el.classList.add(isBad ? 'selected-bad' : 'selected');
+    riskMap[group] = isBad ? 1 : 0;
+  }
+  function runAssessment() {
+    if (Object.keys(riskMap).length < 5) { alert('Please answer all 5 questions to get your risk rating.'); return; }
+    var score = Object.values(riskMap).reduce(function(a,b){return a+b;},0);
+    ['result-high','result-medium','result-low'].forEach(function(id){ document.getElementById(id).style.display='none'; });
+    var id = score>=3?'result-high':score>=1?'result-medium':'result-low';
+    var box = document.getElementById(id);
+    box.style.display='block';
+    setTimeout(function(){ box.scrollIntoView({behavior:'smooth',block:'center'}); },100);
+  }
+  function handleSubmit(e) {
+    e.preventDefault();
+    var form = document.getElementById('contact-form');
+    fetch(form.action,{method:'POST',body:new FormData(form),headers:{'Accept':'application/json'}})
+      .then(function(r){ if(r.ok){ form.style.display='none'; document.getElementById('form-success').style.display='block'; } else { alert('Something went wrong. Email me: mikedmote@yahoo.com'); } })
+      .catch(function(){ alert('Connection error. Email me: mikedmote@yahoo.com'); });
+  }
+</script>
+</body>
+</html>
